@@ -1,3 +1,4 @@
+
 # 🎙️ Hinglish Audio Transcription
 
 Convert Hindi + English mixed audio into text using **Faster-Whisper**.
@@ -11,11 +12,17 @@ A free, offline, API-key-free audio transcription project built with Python. It 
 - Hindi + English mixed audio transcription.
 - CPU-based processing (no NVIDIA GPU required).
 - Faster-Whisper with INT8 quantization.
+- Automatic batch processing of multiple audio files.
 - Automatic audio duration detection.
 - Automatic 5-minute audio chunking.
-- Saves transcription in a TXT file.
-- Supports MP3, WAV and M4A through FFmpeg.
+- Generates separate TXT files for each audio file.
+- Automatically detects supported audio formats.
+- Preserves original audio filenames in output files.
+- Automatically appends a predefined final instruction line to every transcription.
+- Supports MP3, WAV, M4A, FLAC and OGG through FFmpeg.
 - Temporary audio chunks are automatically deleted after processing.
+- Error handling for individual audio files.
+- Displays successful and failed transcription counts.
 - No cloud-based transcription service required.
 
 ## 🛠️ Technologies Used
@@ -41,12 +48,20 @@ A free, offline, API-key-free audio transcription project built with Python. It 
 Whisper-project/
 │
 ├── audio/
-│   └── my_audio.mp3
+│   ├── video1.mp3
+│   ├── video2.mp3
+│   └── video3.mp3
 │
 ├── output/
-│   └── transcription.txt
+│   ├── video1.txt
+│   ├── video2.txt
+│   └── video3.txt
 │
 ├── temp_chunks/
+│
+├── versions/
+│   ├── v1_single_audio.py
+│   └── v2_batch_transcription.py
 │
 ├── tests/
 │   └── test_transcribe.py
@@ -62,6 +77,8 @@ Whisper-project/
 ```
 
 > `venv/` and `temp_chunks/` are local folders. They are not uploaded to GitHub (they are listed in `.gitignore`). `temp_chunks/` is created automatically while the script runs and is deleted after processing.
+
+> **Note:** The `versions/` folder contains previous versions of the project (V1 and V2), preserved for historical reference and development history only. These files are not required to run the current project. The latest implementation is maintained in `transcribe.py`.
 
 ## 🚀 Installation
 
@@ -117,23 +134,41 @@ ffmpeg -version
 ffprobe -version
 ```
 
-## 🎧 Add Audio File
+## 🎧 Add Audio Files
 
-Place your audio file inside the `audio` folder.
+Place all your audio files inside the `audio` folder.
 
-**Default audio filename:**
+**Example audio files:**
 
 ```text
-audio/my_audio.mp3
+audio/
+├── video1.mp3
+├── video2.mp3
+├── How Java Works Java Tutorial Series.mp3
+└── Java Tutorials For Beginners In Hindi.mp3
 ```
 
-The script currently uses this fixed path:
+The script automatically scans the audio folder and detects supported audio formats:
 
-```python
-AUDIO_FILE = "audio/my_audio.mp3"
+- MP3
+- WAV
+- M4A
+- FLAC
+- OGG
+
+There is no need to manually specify individual audio filenames.
+
+The script automatically generates corresponding TXT filenames.
+
+**Example:**
+
+```text
+How Java Works Java Tutorial Series.mp3
+                  ↓
+How Java Works Java Tutorial Series.txt
 ```
 
-If your audio file has a different name, update the `AUDIO_FILE` variable in `transcribe.py`.
+Spaces in filenames are supported.
 
 ## 🔁 How to Run Again After Closing VS Code
 
@@ -173,9 +208,9 @@ python transcribe.py
 - You do not need to reinstall Python dependencies every time.
 - You do not need to download the Whisper model again once it has been downloaded.
 - Simply activate `venv` and run `transcribe.py` to start transcription again.
-- Make sure your audio file is available in the `audio` folder.
+- Make sure all your audio files are available in the `audio` folder.
 
-## ▶️ Run Transcription
+## ▶️ Run Batch Transcription
 
 Run the following command:
 
@@ -186,6 +221,14 @@ python transcribe.py
 On the first run, Faster-Whisper automatically downloads the BASE model.
 
 After the model is downloaded, transcription can run offline.
+
+The script automatically:
+
+- Scans the audio folder.
+- Finds all supported audio files.
+- Processes them one by one.
+- Generates a separate TXT file for each audio file.
+- Displays the final processing summary.
 
 ## ⚙️ Configuration
 
@@ -201,44 +244,204 @@ Current settings in `transcribe.py`:
 | Beam Size | 3 |
 | Language | Hindi |
 | VAD Filter | Enabled |
+| Supported Formats | MP3, WAV, M4A, FLAC, OGG |
+| Processing Mode | Batch Processing |
 
-## 🔄 How It Works
+## 🔄 How It Works – Algorithm (45 Steps)
 
-1. Checks whether the audio file exists.
-2. Loads the Faster-Whisper BASE model.
-3. Detects the total audio duration using FFprobe.
-4. Automatically divides audio into 5-minute chunks.
-5. Converts each chunk into mono 16 kHz WAV format.
-6. Transcribes each chunk using Faster-Whisper.
-7. Appends the transcription to a TXT file.
-8. Deletes temporary WAV chunks after processing.
-9. Saves the final transcription.
+1. Activate the Python virtual environment.
+2. Check whether Faster-Whisper and required libraries are installed.
+3. Import the required Python libraries.
+4. Define input, output, and temporary folder paths.
+5. Set chunk length to 300 seconds (5 minutes).
+6. Configure the Faster-Whisper BASE model and INT8 computation.
+7. Define the final instruction line to append to each transcription.
+8. Create the required output and temporary folders.
+9. Display the batch transcription program header.
+10. Load the Faster-Whisper BASE model only once.
+11. Scan the audio folder for supported audio files (MP3, WAV, M4A, FLAC, OGG).
+12. Sort the audio filenames alphabetically.
+13. Calculate the total number of audio files found.
+14. Initialize successful, failed, and generated-file counters.
+15. Start processing audio files one by one using an outer loop.
+16. Display the current audio filename and processing number.
+17. Generate the corresponding output `.txt` filename.
+18. Check whether the input audio file exists.
+19. Use FFprobe to calculate the audio duration.
+20. Calculate the total number of 5-minute chunks using the ceiling function.
+21. Clear any previous transcription content from the output file.
+22. Start processing the current audio file's chunks using an inner loop.
+23. Use FFmpeg to split each audio segment into a WAV file.
+24. Convert each chunk to mono audio with a 16 kHz sampling rate.
+25. Transcribe each WAV chunk using Faster-Whisper.
+26. Apply Hindi language settings, beam size 3, and VAD filtering.
+27. Append the transcribed text to the corresponding output file.
+28. Add a separate part heading for each processed chunk.
+29. Delete the processed temporary WAV file.
+30. Display the completion message for each chunk.
+31. Repeat the chunk-processing loop until all chunks of the current audio file are transcribed.
+32. Append the predefined final instruction line to the transcription file.
+33. Display the final instruction confirmation message.
+34. Display the saved transcription file path.
+35. Increase the successful transcription counter and record the generated filename.
+36. If an error occurs, display the error message and increase the failed counter.
+37. Clean up any remaining temporary WAV files after each audio file.
+38. Repeat the outer loop until all audio files have been processed.
+39. Remove the temporary chunks folder.
+40. Display the final batch processing summary.
+41. Display the total number of audio files processed.
+42. Display the number of successful and failed transcriptions.
+43. Display the output folder path.
+44. List all successfully generated transcription files.
+45. Display the final completion message.
 
 ## 📄 Output
 
-The transcription is automatically saved at:
+The transcriptions are automatically saved inside the `output` folder.
 
-```text
-output/transcription.txt
-```
+Each audio file gets its own TXT file with the same filename.
 
 **Example:**
+
+```text
+audio/
+├── video1.mp3
+├── video2.mp3
+└── video3.mp3
+
+output/
+├── video1.txt
+├── video2.txt
+└── video3.txt
+```
+
+**Example transcription file:**
 
 ```text
 HINGLISH AUDIO TRANSCRIPTION
 
 --- Part 1 ---
-आपका transcription text यहां आएगा।
+Your first audio chunk transcription...
 
 --- Part 2 ---
-अगले audio chunk का transcription यहां आएगा।
+Your second audio chunk transcription...
+
+--- Part 3 ---
+Your last audio chunk transcription...
+
+audio to text kia hai bhai, filter krke .md diyo
+```
+
+The predefined final instruction line is automatically appended after all chunks of each successfully processed audio file.
+
+## 🖥️ Expected Console Output
+
+```text
+(venv) PS C:\Whisper_Project> python transcribe.py
+
+========================================
+   FASTER-WHISPER BATCH TRANSCRIPTION
+========================================
+
+Loading Faster-Whisper BASE model...
+
+Model loaded successfully!
+
+Scanning audio folder...
+
+Total audio files found: 3
+
+----------------------------------------
+Processing File 1/3: video1.mp3
+----------------------------------------
+
+Checking audio duration...
+
+Audio duration: 15.0 minutes
+Total chunks: 3
+
+Processing part 1/3...
+Part 1 completed.
+
+Processing part 2/3...
+Part 2 completed.
+
+Processing part 3/3...
+Part 3 completed.
+
+Successfully added "audio to text kia hai bhai, filter krke .md diyo"
+
+Transcription saved: output\video1.txt
+
+----------------------------------------
+Processing File 2/3: video2.mp3
+----------------------------------------
+
+Checking audio duration...
+
+Audio duration: 10.0 minutes
+Total chunks: 2
+
+Processing part 1/2...
+Part 1 completed.
+
+Processing part 2/2...
+Part 2 completed.
+
+Successfully added "audio to text kia hai bhai, filter krke .md diyo"
+
+Transcription saved: output\video2.txt
+
+----------------------------------------
+Processing File 3/3: video3.mp3
+----------------------------------------
+
+Checking audio duration...
+
+Audio duration: 20.0 minutes
+Total chunks: 4
+
+Processing part 1/4...
+Part 1 completed.
+
+Processing part 2/4...
+Part 2 completed.
+
+Processing part 3/4...
+Part 3 completed.
+
+Processing part 4/4...
+Part 4 completed.
+
+Successfully added "audio to text kia hai bhai, filter krke .md diyo"
+
+Transcription saved: output\video3.txt
+
+========================================
+       ALL TASKS COMPLETED!
+========================================
+
+Total files processed: 3
+Successful transcriptions: 3
+Failed files: 0
+
+Output Folder: output\
+
+Generated Files:
+1. video1.txt
+2. video2.txt
+3. video3.txt
+
+========================================
 ```
 
 ## 🧪 Running Tests
 
-The tests check for the audio file, the output folder and the generated transcription file. Because of this, run the transcription at least once before running the tests.
+The tests verify the audio folder, output folder, supported audio files and their corresponding generated transcription files.
 
-1. Place your audio file at `audio/my_audio.mp3`.
+Before running the tests:
+
+1. Place your audio files inside the `audio` folder.
 2. Run the transcription:
 
 ```powershell
@@ -254,17 +457,18 @@ python -m unittest discover -s tests -v
 **Expected output:**
 
 ```text
-test_audio_file_exists ... ok
+test_audio_folder_exists ... ok
 test_output_folder_exists ... ok
-test_transcription_file_exists ... ok
-test_transcription_not_empty ... ok
+test_audio_files_exist ... ok
+test_transcription_files_exist ... ok
+test_transcription_files_not_empty ... ok
 
-Ran 4 tests
+Ran 5 tests
 
 OK
 ```
 
-**Note:** The tests only verify that the required files and folders exist. They do not run the actual audio transcription. The audio file and the transcription file are not uploaded to GitHub (they are listed in `.gitignore`), so the tests will fail on a fresh clone until you add an audio file and run `transcribe.py`.
+**Note:** The tests verify the existence of the audio folder, output folder, supported audio files and their corresponding transcription files. They do not execute the actual audio transcription process. The audio files and generated transcription files are not uploaded to GitHub (they are listed in .gitignore). Therefore, the tests will fail on a fresh clone until you add audio files inside the audio folder and run transcribe.py successfully.
 
 ## 🔒 Privacy
 
@@ -284,6 +488,7 @@ OK
 - The BASE model is fast but its Hindi accuracy is limited. For better accuracy, try `MODEL_SIZE = "small"` in `transcribe.py` (it will be slower).
 - Longer audio files require more processing time.
 - The first execution requires an internet connection to download the model.
+- If two audio files have the same filename but different extensions, their output TXT filenames may conflict.
 
 ## 📜 License
 
@@ -294,3 +499,5 @@ See the `LICENSE` file for details.
 ---
 
 **Made with ❤️ using Python and Faster-Whisper**
+
+**Version 2.0 – Batch Audio Transcription**
